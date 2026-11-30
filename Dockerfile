@@ -1,4 +1,4 @@
-FROM requrd/ffmpeg-l-smash-works:vaapi-6.1.2 AS base
+FROM requrd/ffmpeg-l-smash-works:vaapi-8.1 AS base
 FROM base AS build
 
 ENV DEBIAN_FRONTEND=noninteractive
