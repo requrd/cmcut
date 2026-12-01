@@ -6,7 +6,11 @@ import { parseArgs, type ParseArgsConfig } from "node:util";
 import { getDuration } from "./getDuration.ts";
 import { getenv } from "./getenv.ts";
 import type { Progress } from "./Progress.ts";
+import { StderrTail } from "./stderrTail.ts";
 import { updateProgress } from "./updateProgress.ts";
+
+/** 失敗したときにログに出す stderr の行数 */
+const STDERR_TAIL_LINES = 50;
 
 /**
  * bashよりコマンド、引数を発行してエンコードを実行する.
@@ -35,6 +39,12 @@ async function encode(command: string, args: string[]) {
   const { values, positionals } = parseArgs(config);
   const options: SpawnOptions = values.debug ? { stdio: "inherit", env: env } : { env: env };
   const child = spawn(command, args, options);
+  const stderrTail = new StderrTail(STDERR_TAIL_LINES);
+  const logStderrTail = () => {
+    for (const line of stderrTail.toLogLines()) {
+      console.error(line);
+    }
+  };
 
   /**
    * エンコード進捗表示用に標準出力に進捗情報を吐き出す
@@ -43,6 +53,7 @@ async function encode(command: string, args: string[]) {
    */
   if (child.stderr) {
     child.stderr.on("data", (data) => {
+      stderrTail.push(String(data));
       let lines = String(data).split("\n");
       for (const line of lines) {
         progress = updateProgress(line, progress);
@@ -61,6 +72,9 @@ async function encode(command: string, args: string[]) {
 
   child.on("exit", async (code) => {
     console.error("Exited with code: " + String(code));
+    if (code !== 0) {
+      logStderrTail();
+    }
     const output = getenv("OUTPUT");
     console.error("Output: " + output);
     try {
@@ -71,6 +85,10 @@ async function encode(command: string, args: string[]) {
         throw new Error("1");
       }
     } catch (e: any) {
+      // 終了コードが 0 でも出力が無い・小さいときは失敗なので, ここで stderr を出す
+      if (code === 0) {
+        logStderrTail();
+      }
       if (e.message === "1") {
         throw e;
       } else {
