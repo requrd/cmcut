@@ -2,15 +2,18 @@
 import { spawn } from "child_process";
 import type { SpawnOptions } from "node:child_process";
 import { stat } from "node:fs/promises";
+import { setTimeout } from "node:timers/promises";
 import { parseArgs, type ParseArgsConfig } from "node:util";
 import { getDuration } from "./getDuration.ts";
 import { getenv } from "./getenv.ts";
+import { OutputTail } from "./outputTail.ts";
 import type { Progress } from "./Progress.ts";
-import { StderrTail } from "./stderrTail.ts";
 import { updateProgress } from "./updateProgress.ts";
 
-/** 失敗したときにログに出す stderr の行数 */
-const STDERR_TAIL_LINES = 50;
+/** ログに出す stdout, stderr それぞれの行数 */
+const TAIL_LINES = 50;
+/** 終了後, 残りの出力を読み切るまで待つ時間の上限 (ms) */
+const DRAIN_TIMEOUT_MS = 3000;
 
 /**
  * bashよりコマンド、引数を発行してエンコードを実行する.
@@ -39,12 +42,14 @@ async function encode(command: string, args: string[]) {
   const { values, positionals } = parseArgs(config);
   const options: SpawnOptions = values.debug ? { stdio: "inherit", env: env } : { env: env };
   const child = spawn(command, args, options);
-  const stderrTail = new StderrTail(STDERR_TAIL_LINES);
+  const stdoutTail = new OutputTail("stdout", TAIL_LINES);
+  const stderrTail = new OutputTail("stderr", TAIL_LINES);
   const logStderrTail = () => {
-    for (const line of stderrTail.toLogLines()) {
-      console.error(line);
-    }
+    console.error(stderrTail.toLog());
   };
+  // exit の時点では出力を読み切っていないことがある.
+  // キャンセル時は孫プロセスがパイプを掴んだまま残りうるので, close を待つ時間に上限を設ける
+  const closed = new Promise<void>((resolve) => child.once("close", () => resolve()));
 
   /**
    * エンコード進捗表示用に標準出力に進捗情報を吐き出す
@@ -52,12 +57,21 @@ async function encode(command: string, args: string[]) {
    * {"type":"progress","percent": 0.8, "log": "view log" }
    */
   if (child.stderr) {
+    child.stderr.setEncoding("utf8");
     child.stderr.on("data", (data) => {
       stderrTail.push(String(data));
       let lines = String(data).split("\n");
       for (const line of lines) {
         progress = updateProgress(line, progress);
       }
+    });
+  }
+
+  // 自分の stdout は EPGStation が進捗として読むため, 子の stdout は終了時に stderr へ出す
+  if (child.stdout) {
+    child.stdout.setEncoding("utf8");
+    child.stdout.on("data", (data) => {
+      stdoutTail.push(String(data));
     });
   }
 
@@ -71,7 +85,11 @@ async function encode(command: string, args: string[]) {
   });
 
   child.on("exit", async (code) => {
+    await Promise.race([closed, setTimeout(DRAIN_TIMEOUT_MS, undefined, { ref: false })]);
     console.error("Exited with code: " + String(code));
+    if (stdoutTail.lines().length > 0) {
+      console.error(stdoutTail.toLog());
+    }
     if (code !== 0) {
       logStderrTail();
     }
