@@ -4,6 +4,7 @@
   "extends": [
     "config:recommended"
   ],
+  "mode": "full",
   "timezone": "Asia/Tokyo",
   "enabledManagers": [
     "dockerfile",
