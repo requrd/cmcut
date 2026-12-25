@@ -1,0 +1,63 @@
+name: Image
+
+# イメージをビルドし、Trivy で調べてから GHCR (ghcr.io/requrd/cmcut) に送る。
+# - PR: ビルドとスキャンまで (送らない)
+# - master へのマージ・手動・毎週火曜 10:40 (JST): 送る。毎週ビルドし直して、OS のパッケージの修正を取り込む
+# クラスタで動かす版は home-k3s-observability にあり、Argo CD Image Updater が新しいタグに書き換える
+on:
+  push:
+    branches: [master]
+  pull_request:
+  schedule:
+    - cron: "40 1 * * 2"
+  workflow_dispatch:
+
+env:
+  IMAGE: ghcr.io/requrd/cmcut
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      # ビルドごとに一意のタグ sha-<コミットの短縮ハッシュ>-<YYYYMMDDHHmm、JST>。同じコミットをビルドし直しても、
+      # Argo CD Image Updater が新しいビルドと分かるようにする
+      - name: Tag
+        id: tag
+        run: echo "tag=sha-${GITHUB_SHA::7}-$(TZ=Asia/Tokyo date +%Y%m%d%H%M)" >> "$GITHUB_OUTPUT"
+
+      # キャッシュを使わず、OS のパッケージを毎回入れ直す
+      - name: Build
+        run: docker build --pull --no-cache --tag "$IMAGE:${{ steps.tag.outputs.tag }}" .
+
+      - name: Export the image for the scan
+        run: docker save "$IMAGE:${{ steps.tag.outputs.tag }}" -o image.tar
+
+      # 修正版のある Critical が 1 件でもあれば、レジストリに送らずに失敗する
+      - name: Scan
+        uses: docker://aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+        with:
+          args: image --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 --input image.tar
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push
+        if: github.event_name != 'pull_request'
+        run: |
+          docker push "$IMAGE:${{ steps.tag.outputs.tag }}"
+          docker tag "$IMAGE:${{ steps.tag.outputs.tag }}" "$IMAGE:latest"
+          docker push "$IMAGE:latest"

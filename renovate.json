@@ -1,0 +1,21 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "土台のイメージ (Dockerfile の FROM) と CI の Actions・スキャンの Trivy を更新する。クラスタで動かす版は home-k3s-observability で決める。反映で録画が止まるので、自動ではマージしない",
+  "extends": [
+    "config:recommended"
+  ],
+  "timezone": "Asia/Tokyo",
+  "enabledManagers": [
+    "dockerfile",
+    "github-actions"
+  ],
+  "packageRules": [
+    {
+      "description": "土台のイメージは、ダイジェストまで書いて固定する。同じタグのビルドし直しも PR になる",
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "pinDigests": true
+    }
+  ]
+}
