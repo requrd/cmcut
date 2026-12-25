@@ -1,4 +1,4 @@
-FROM requrd/ffmpeg-l-smash-works:vaapi-8.1 AS base
+FROM requrd/ffmpeg-l-smash-works:vaapi-8.1@sha256:2d5d319fd6fb4ecd01693bb66aedd12246ab65f56a97995ed6d6e40576af4e7f AS base
 FROM base AS build
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -62,16 +62,19 @@ RUN bash setup_node.x && \
     node -v && \
     npm --version && \
     ls /usr/local/lib/avisynth && \
-    npm install && \
+    npm install --omit=dev csv@5.5.3 && \
     npm link && \
     jlse --help
 
 # install EPGStation
+# ビルドにしか使わないパッケージは、同じ RUN の中で消す (別の RUN にすると前のレイヤーに残る)
 RUN cd /app && \
     npm install && \
     npm install async && \
     npm run all-install && \
-    npm run build
+    npm run build && \
+    npm prune --omit=dev && \
+    rm -rf client/node_modules
 
 RUN mkdir /tmp/encode
 COPY src /tmp/encode/src
