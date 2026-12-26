@@ -2,14 +2,12 @@ name: Image
 
 # イメージをビルドし、Trivy で調べてから GHCR (ghcr.io/requrd/cmcut) に送る。
 # - PR: ビルドとスキャンまで (送らない)
-# - master へのマージ・手動・毎週火曜 10:40 (JST): 送る。毎週ビルドし直して、OS のパッケージの修正を取り込む
+# - master へのマージ・手動: 送る。OS のパッケージの修正は、土台 (ffmpeg-l-smash-works) の更新として Renovate が取り込む
 # クラスタで動かす版は home-k3s-observability にあり、Argo CD Image Updater が新しいタグに書き換える
 on:
   push:
     branches: [master]
   pull_request:
-  schedule:
-    - cron: "40 1 * * 2"
   workflow_dispatch:
 
 env:
