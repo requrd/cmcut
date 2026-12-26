@@ -1,4 +1,4 @@
-FROM requrd/ffmpeg-l-smash-works:vaapi-8.1@sha256:2d5d319fd6fb4ecd01693bb66aedd12246ab65f56a97995ed6d6e40576af4e7f AS base
+FROM ghcr.io/requrd/ffmpeg-l-smash-works:vaapi-8.1@sha256:1d437db1fe22776737cab7c6676c575d147cebb4fb5179af08be9af6499f0da1 AS base
 FROM base AS build
 
 ENV DEBIAN_FRONTEND=noninteractive

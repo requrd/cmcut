@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "土台のイメージ (Dockerfile の FROM) と CI の Actions・スキャンの Trivy を更新する。クラスタで動かす版は home-k3s-observability で決める。反映で録画が止まるので、自動ではマージしない",
+  "description": "土台のイメージ (Dockerfile の FROM) と CI の Actions・スキャンの Trivy を更新する。クラスタで動かす版は home-k3s-observability で決める。土台が更新されたら自動でマージする (反映で EPGStation が再起動し、録画中の番組は途中で切れる)",
   "extends": [
     "config:recommended"
   ],
