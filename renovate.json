@@ -17,6 +17,20 @@
         "dockerfile"
       ],
       "pinDigests": true
+    },
+    {
+      "description": "土台のビルドし直し (digest) とパッチは、PR の CI (ビルドとスキャン) が通れば自動でマージする",
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "matchUpdateTypes": [
+        "digest",
+        "pin",
+        "pinDigest",
+        "patch"
+      ],
+      "automerge": true,
+      "platformAutomerge": false
     }
   ]
 }
