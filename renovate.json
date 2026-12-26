@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "土台のイメージ (Dockerfile の FROM) と CI の Actions・スキャンの Trivy を更新する。クラスタで動かす版は home-k3s-observability で決める。土台が更新されたら自動でマージする (反映で EPGStation が再起動し、録画中の番組は途中で切れる)",
+  "description": "土台のイメージ (Dockerfile の FROM) とスキャンの Trivy を更新する。クラスタで動かす版は home-k3s-observability で決める。土台が更新されたら自動でマージする (反映で EPGStation が再起動し、録画中の番組は途中で切れる)",
   "extends": [
     "config:recommended"
   ],
@@ -31,6 +31,24 @@
       ],
       "automerge": true,
       "platformAutomerge": false
+    },
+    {
+      "description": "対象外: CI でしか使わないもの (Actions、テスト用の道具とイメージ)。本番のイメージには入らない",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "スキャンの Trivy は、本番のイメージの脆弱性を見つけるためのものなので、PR を作り、手でマージする",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "aquasec/trivy"
+      ],
+      "enabled": true,
+      "automerge": false
     }
   ]
 }
